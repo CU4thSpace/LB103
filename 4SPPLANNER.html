@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>4th Space LB-103 Layout Planner</title>
+<title>4th Space Layout Planner</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <style>
 :root{--bg:#f4f4f5;--panel:#fff;--ink:#1c1c1e;--mute:#6b6b70;--line:#d9d9de;--accent:#912338}
@@ -47,7 +47,7 @@ body.clean header,body.clean aside,body.clean #msg{display:none}
   <h1>LB-103 Layout Planner</h1>
   <button id="undo">Undo</button>
   <label><input type="checkbox" id="snap" checked> Snap</label>
-  <label title="Pixels per baseplan grid square (= the Podium = 40 cm)">Scale <input type="number" id="scale" value="12" min="1" step="0.5"> px per grid square</label>
+  <label title="Pixels per baseplan grid square (= the Podium = 40 cm)">Scale <input type="number" id="scale" value="16" min="1" step="0.5"> px per grid square (1 m = 40 px)</label>
   <button id="save">Save JSON</button>
   <label class="btn">Load JSON<input type="file" id="load" accept=".json" hidden></label>
   <button id="pngBtn" title="Download a 1920×1080 PNG of the layout" onclick="saveAsPng()">Download Image</button>
@@ -67,6 +67,7 @@ body.clean header,body.clean aside,body.clean #msg{display:none}
     <div id="capture"><svg id="plan" viewBox="0 0 1600 1000">
       <image id="bg" x="0" y="0" width="1600" height="1000" href=""/>
       <g id="items"></g>
+      <g id="sbar"></g>
     </svg><div id="inv"></div></div>
   </div>
 </main>
@@ -78,6 +79,8 @@ const BG_SOURCES=["4SP_Base1.001.png","https://cu4thspace.github.io/LB103/4SP_Ba
 // U = pixels of the Podium in that drawing = 1 baseplan grid square = 40 cm. Set the Scale box to px per grid square.
 // k = counter key, m = how many you own (omit for no limit), b = bounding box [x,y,w,h].
 const U=31;
+const ft=x=>x*30.48/40*U;   // feet -> legend px (podium U px = 40 cm)
+const TL=ft(2);            // 24-inch carpet tile
 const r=(x,y,w,h,f="#fff",c="#777",e="")=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" stroke="${c}" stroke-width="1" ${e}/>`;
 const t=(x,y,s,z=13,f="#888",e="")=>`<text x="${x}" y="${y}" font-size="${z}" font-family="system-ui,sans-serif" text-anchor="middle" dominant-baseline="central" fill="${f}" ${e}>${s}</text>`;
 const ln=(a,b,c,d,s="#555",w=2)=>`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${s}" stroke-width="${w}"/>`;
@@ -86,7 +89,7 @@ const g=(tr,s)=>`<g transform="${tr}">${s}</g>`;
 const tb=(w,h,s="",f="#fff",c="#777")=>r(-w/2,-h/2,w,h,f,c)+(s?s.split("|").map((l,i,a)=>t(0,(i-(a.length-1)/2)*15,l,15)).join(""):"");
 const T=(k,name,w,h,art,o={})=>({k,name,b:[-w/2,-h/2,w,h],art:r(-w/2,-h/2,w,h,"transparent","none")+art,label:"",...o});
 const cwall=(n,sl)=>Array.from({length:n},(_,i)=>g(`translate(${(i-(n-1)/2)*34} ${(i-(n-1)/2)*sl}) rotate(28)`,r(-14,-14,28,28,"#fff","#777",'fill-opacity=".6"'))).join("");
-const carpet=(c,w)=>r(-c*17.5,-w*17.5,c*35,w*35,"#d5e8d4","#82b366")+Array.from({length:c-1},(_,i)=>ln(-c*17.5+35*(i+1),-w*17.5,-c*17.5+35*(i+1),w*17.5,"#82b366",1)).join("")+Array.from({length:w-1},(_,i)=>ln(-c*17.5,-w*17.5+35*(i+1),c*17.5,-w*17.5+35*(i+1),"#82b366",1)).join("");
+const carpet=(c,w)=>r(-c*TL/2,-w*TL/2,c*TL,w*TL,"#d5e8d4","#82b366")+Array.from({length:c-1},(_,i)=>ln(-c*TL/2+TL*(i+1),-w*TL/2,-c*TL/2+TL*(i+1),w*TL/2,"#82b366",1)).join("")+Array.from({length:w-1},(_,i)=>ln(-c*TL/2,-w*TL/2+TL*(i+1),c*TL/2,-w*TL/2+TL*(i+1),"#82b366",1)).join("");
 const cam=a=>g(`rotate(${a})`,ln(0,0,-28,-18,"#444",1)+ln(0,0,30,-24,"#444",1)+ln(0,0,0,30,"#444",1)+ci(-28,-18,3,"#444")+ci(30,-24,3,"#444")+ci(0,30,3,"#444")+g("rotate(45)",r(-8,-8,16,16,"#fff","#555")+r(-1,-1,7,7,"#333","none")));
 const cup=tr=>g(tr,r(-28,-28,56,56,"#999","#999")+r(-23,-24,46,17,"#fff","none")+t(0,10,"CUP",15,"#fff"));
 const zig=(n,w,h)=>Array.from({length:n},(_,i)=>r(-n*w/2+i*w,i%2?0:-h,w,h,"#fff","#888")).join("");
@@ -102,12 +105,12 @@ const TYPES={
   stool:T("hs","High stool",30,30,r(-15,-15,30,30,"#666","#444",'rx="5"')+r(-15,-15,30,13,"#aaa","#444",'rx="5"'),{m:12}),
   rolling:T("rc","Rolling chair",40,40,g("rotate(-45)",r(-15,-26,30,10,"#aaa","#555",'rx="5"'))+g("rotate(45)",r(-14,-14,28,28,"#666","#333",'rx="9"')),{m:10}),
   stdchair:T("sc","Standard chair",33,33,r(-16,-16,33,33,"#666","#444")+r(10,-16,7,33,"#aaa","#444"),{m:35}),
-  main:T("lt","Large table",146,106,tb(146,106,"MAIN TABLE"),{m:1}),
-  lgcube:T("lc","Large cube table",88,58,tb(88,58,"LG"),{m:2}),
-  lab:T("lab","Lab table",157,70,tb(157,70,"LAB|TABLE"),{m:3}),
-  smcube:T("sm","Small cube table",58,56,tb(58,56,"SM"),{m:1}),
-  quick:T("qk","Quick table",138,65,tb(138,65,"QUICK|TABLE")+r(-62,-26,5,52,"#d9c3a0","none")+r(57,-26,5,52,"#d9c3a0","none"),{m:4}),
-  office:T("od","Office desk",158,70,tb(158,70,"OFFICE|DESK"),{m:1}),
+  main:T("lt","Large table",ft(8),ft(5),tb(ft(8),ft(5),"MAIN TABLE"),{m:1}),
+  lgcube:T("lc","Large cube table",ft(4),ft(2.8),tb(ft(4),ft(2.8),"LG"),{m:2}),
+  lab:T("lab","Lab table",ft(6),ft(3),tb(ft(6),ft(3),"LAB|TABLE"),{m:3}),
+  smcube:T("sm","Small cube table",ft(2.8),ft(2.8),tb(ft(2.8),ft(2.8),"SM"),{m:1}),
+  quick:T("qk","Quick table",ft(6.8),ft(3),tb(ft(6.8),ft(3),"QUICK|TABLE")+r(-ft(6.8)/2+7,-ft(3)/2+7,5,ft(3)-14,"#d9c3a0","none")+r(ft(6.8)/2-12,-ft(3)/2+7,5,ft(3)-14,"#d9c3a0","none"),{m:4}),
+  office:T("od","Office desk",ft(6),ft(2.5),tb(ft(6),ft(2.5),"OFFICE|DESK"),{m:1}),
   podium:T("po","Podium",31,31,r(-15.5,-15.5,31,31,"#fff","#666"),{m:1}),
   plinth:T("cp","Cube plinth",42,42,g("rotate(15)",r(-15,-15,30,30,"#fff","#777")+ci(0,0,2,"#999","#999")),{m:10}),
   lion:T("li","Display lion",62,62,r(-31,-31,62,62,"#9a9a9a","#666")+r(-26,-27,52,25,"#fff","#666")+t(0,19,"LION",16,"#fff"),{m:3}),
@@ -129,13 +132,13 @@ const TYPES={
   grids:T("gr","Grids",189,54,zig(7,27,27)),
   feet:T("ft","Feet",188,46,zig(8,23.5,23)),
   metres:T("mt","Metres",203,37,zig(3,67.7,18.5)),
-  carpet6:T("k6","Carpet squares 6×6",210,210,carpet(6,6)),
-  carpet8:T("k8","Carpet squares 8×9",280,315,carpet(8,9))
+  carpet6:T("k6","Carpet squares 6×6",6*TL,6*TL,carpet(6,6)),
+  carpet8:T("k8","Carpet squares 8×9",8*TL,9*TL,carpet(8,9))
 };
 
 const $=id=>document.getElementById(id), svg=$("plan"), layer=$("items");
 let items=[], selId=null, hist=[], uid=1, drag=null;
-const S=()=>+$("scale").value||12;
+const S=()=>+$("scale").value||16;
 const NS="http://www.w3.org/2000/svg";
 
 // Library buttons
@@ -163,6 +166,8 @@ function render(){
       g.appendChild(tx)}
     layer.appendChild(g);
   }
+  {const vb=svg.viewBox.baseVal,L=S()*2.5,x=vb.width-24-L,y=vb.height-26;
+   $("sbar").innerHTML=`<g stroke="#d00" stroke-width="3" fill="none"><line x1="${x}" y1="${y}" x2="${x+L}" y2="${y}"/><line x1="${x}" y1="${y-6}" x2="${x}" y2="${y+6}"/><line x1="${x+L}" y1="${y-6}" x2="${x+L}" y2="${y+6}"/></g><text x="${x+L/2}" y="${y-12}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#d00" stroke="#fff" stroke-width="3" paint-order="stroke">1 m</text>`}
   const cur=items.find(i=>i.id===selId);
   $("sel").classList.toggle("on",!!cur);
   if(cur&&document.activeElement!==$("lbl"))$("lbl").value=cur.label||"";
@@ -226,7 +231,7 @@ $("load").onchange=async e=>{const f=e.target.files[0];if(!f)return;
 function setBg(src){return new Promise((res,rej)=>{const im=new Image();
   im.onload=()=>{const bg=$("bg");bg.setAttribute("href",src);
     bg.setAttribute("width",im.naturalWidth);bg.setAttribute("height",im.naturalHeight);
-    svg.setAttribute("viewBox",`0 0 ${im.naturalWidth} ${im.naturalHeight}`);res()};
+    svg.setAttribute("viewBox",`0 0 ${im.naturalWidth} ${im.naturalHeight}`);render();res()};
   im.onerror=rej;im.src=src})}
 (async()=>{for(const s of BG_SOURCES){try{await setBg(s);return}catch{}}
   $("msg").textContent="Couldn't load the floorplan automatically — use “Choose floorplan…” to pick 4SP_Base1.001.png."})();
