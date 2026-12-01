@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>4th Space Layout Planner</title>
+<title>4SP PLANNING TOOL</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <style>
 :root{--bg:#f4f4f5;--panel:#fff;--ink:#1c1c1e;--mute:#6b6b70;--line:#d9d9de;--accent:#912338}
@@ -44,7 +44,7 @@ body.clean header,body.clean aside,body.clean #msg{display:none}
 </head>
 <body>
 <header>
-  <h1>LB-103 Layout Planner</h1>
+  <h1>4SP PLANNING TOOL</h1>
   <button id="undo">Undo</button>
   <label><input type="checkbox" id="snap" checked> Snap</label>
   <label title="Pixels per baseplan grid square (= the Podium = 40 cm)">Scale <input type="number" id="scale" value="16" min="1" step="0.5"> px per grid square (1 m = 40 px)</label>
@@ -54,13 +54,14 @@ body.clean header,body.clean aside,body.clean #msg{display:none}
   <label class="btn">Choose floorplan…<input type="file" id="bgfile" accept="image/*" hidden></label>
   <button id="clean">Clean view</button>
   <button id="clear">Clear all</button>
+  <button id="restage" title="Clear the plan and put one of every shape back in the white space">Reset furniture</button>
   <span id="sel">
     <input id="lbl" placeholder="Label">
     <button data-r="-15">⟲ 15°</button><button data-r="15">⟳ 15°</button><button data-r="90">90°</button>
     <button id="dup">Duplicate</button><button id="del">Delete</button>
   </span>
 </header>
-<div id="msg">Click a shape to add it to the room. Drag to move; select to rotate, label, duplicate or delete. Keys: Delete, arrows to nudge, R rotates, Ctrl/Cmd+D duplicates.</div>
+<div id="msg">One of each shape starts in the white space beside the plan: drag it onto the plan. Click a library shape to add more. Drag to move; select to rotate, label, duplicate or delete. Keys: Delete, arrows to nudge, R rotates, Ctrl/Cmd+D duplicates.</div>
 <main>
   <aside><h2>Library</h2><div class="lib" id="lib"></div></aside>
   <div id="stage">
@@ -73,7 +74,10 @@ body.clean header,body.clean aside,body.clean #msg{display:none}
 </main>
 <script>
 // Floorplan: tries the same folder first, then the full URL, else use "Choose floorplan…"
-const BG_SOURCES=["4SP_Base1.001.png","https://cu4thspace.github.io/LB103/4SP_Base1.001.png"];
+// White space beside the plan where one of each shape is parked. null = auto-detect from the image;
+// or set {x:..,y:..,w:..,h:..} in image pixels to force it.
+const TRAY_OVERRIDE=null;
+const BG_SOURCES=["4SPplanningBASE.001.png","https://cu4thspace.github.io/LB103/4SPplanningBASE.001.png"];
 
 // Library. Art is drawn in pixels of the furniture legend, centred on (0,0).
 // U = pixels of the Podium in that drawing = 1 baseplan grid square = 40 cm. Set the Scale box to px per grid square.
@@ -137,7 +141,8 @@ const TYPES={
 };
 
 const $=id=>document.getElementById(id), svg=$("plan"), layer=$("items");
-let items=[], selId=null, hist=[], uid=1, drag=null;
+let items=[], selId=null, hist=[], uid=1, drag=null, tray=null;
+const inTray=i=>!!tray&&i.x>=tray.x&&i.x<=tray.x+tray.w&&i.y>=tray.y&&i.y<=tray.y+tray.h;
 const S=()=>+$("scale").value||16;
 const NS="http://www.w3.org/2000/svg";
 
@@ -166,13 +171,14 @@ function render(){
       g.appendChild(tx)}
     layer.appendChild(g);
   }
-  {const vb=svg.viewBox.baseVal,L=S()*2.5,x=vb.width-24-L,y=vb.height-26;
+  {const vb=svg.viewBox.baseVal,L=S()*2.5,trayR=tray&&tray.x>vb.width/2,trayL=tray&&tray.x<vb.width/2,x=trayR?Math.max(24,tray.x-24-L):vb.width-24-L,y=30;
+   $("inv").style.left=trayL?"auto":"12px";$("inv").style.right=trayL?"12px":"auto";
    $("sbar").innerHTML=`<g stroke="#d00" stroke-width="3" fill="none"><line x1="${x}" y1="${y}" x2="${x+L}" y2="${y}"/><line x1="${x}" y1="${y-6}" x2="${x}" y2="${y+6}"/><line x1="${x+L}" y1="${y-6}" x2="${x+L}" y2="${y+6}"/></g><text x="${x+L/2}" y="${y-12}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#d00" stroke="#fff" stroke-width="3" paint-order="stroke">1 m</text>`}
   const cur=items.find(i=>i.id===selId);
   $("sel").classList.toggle("on",!!cur);
   if(cur&&document.activeElement!==$("lbl"))$("lbl").value=cur.label||"";
   const cnt={},meta={};
-  items.forEach(i=>{const q=TYPES[i.type].k;cnt[q]=(cnt[q]||0)+1});
+  items.filter(i=>!inTray(i)).forEach(i=>{const q=TYPES[i.type].k;cnt[q]=(cnt[q]||0)+1});
   Object.values(TYPES).forEach(q=>{if(!meta[q.k])meta[q.k]=q});
   const row=(l,v,max)=>`<div class="${max&&v>max?"over":""}">${l}: <b>${v}</b>${max?" / "+max:""}</div>`;
   const rows=Object.keys(meta).filter(q=>cnt[q]).map(q=>row(meta[q].cn||meta[q].name,cnt[q],meta[q].m)).join("");
@@ -233,10 +239,47 @@ function setBg(src){return new Promise((res,rej)=>{const im=new Image();
     bg.setAttribute("width",im.naturalWidth);bg.setAttribute("height",im.naturalHeight);
     svg.setAttribute("viewBox",`0 0 ${im.naturalWidth} ${im.naturalHeight}`);render();res()};
   im.onerror=rej;im.src=src})}
-(async()=>{for(const s of BG_SOURCES){try{await setBg(s);return}catch{}}
-  $("msg").textContent="Couldn't load the floorplan automatically — use “Choose floorplan…” to pick 4SP_Base1.001.png."})();
+(async()=>{for(const s of BG_SOURCES){try{await setBg(s)}catch{continue}await autoStage($("bg").getAttribute("href"));return}
+  $("msg").textContent="Couldn't load the floorplan automatically — use “Choose floorplan…” to pick 4SPplanningBASE.001.png."})();
 $("bgfile").onchange=e=>{const f=e.target.files[0];if(!f)return;
-  const r=new FileReader();r.onload=()=>setBg(r.result);r.readAsDataURL(f)};
+  const r=new FileReader();r.onload=()=>setBg(r.result).then(()=>autoStage(r.result));r.readAsDataURL(f)};
+
+// ---- Starting tray: one of each shape in the white space beside the plan ----
+function detectTray(src){return new Promise(res=>{const im=new Image();im.crossOrigin="anonymous";
+  im.onload=()=>{try{
+    const W=im.naturalWidth,H=im.naturalHeight,c=document.createElement("canvas");c.width=W;c.height=H;
+    const x=c.getContext("2d");x.drawImage(im,0,0);const d=x.getImageData(0,0,W,H).data;
+    const white=col=>{for(let y=0;y<H;y+=2){const i=(y*W+col)*4;if(d[i+3]>10&&(d[i]<245||d[i+1]<245||d[i+2]<245))return false}return true};
+    let lw=0;while(lw<W&&white(lw))lw++;
+    let rw=0;while(rw<W&&white(W-1-rw))rw++;
+    const wd=Math.max(lw,rw);if(wd<150||wd>=W){res(null);return}
+    res(lw>=rw?{x:0,y:0,w:lw-10,h:H}:{x:W-rw+10,y:0,w:rw-10,h:H});
+  }catch(e){res(null)}};
+  im.onerror=()=>res(null);im.src=src})}
+function stage(){
+  if(!tray)return;
+  const k=S()/U,gap=8,pad=14,list=Object.keys(TYPES).map(key=>({key,w:TYPES[key].b[2]*k,h:TYPES[key].b[3]*k})).sort((a,b)=>b.h-a.h);
+  let x=tray.x+pad,y=tray.y+pad,rowH=0,over=0;items=[];
+  for(const o of list){
+    if(x+o.w>tray.x+tray.w-pad&&x>tray.x+pad){x=tray.x+pad;y+=rowH+gap;rowH=0}
+    const b=TYPES[o.key].b;
+    items.push({id:uid++,type:o.key,x:x+o.w/2-(b[0]+b[2]/2)*k,y:y+o.h/2-(b[1]+b[3]/2)*k,rot:0,label:TYPES[o.key].label});
+    if(y+o.h>tray.y+tray.h)over++;
+    x+=o.w+gap;rowH=Math.max(rowH,o.h);
+  }
+  selId=null;
+  if(over)$("msg").textContent=over+" shape(s) didn't fit in the white space — add them from the library on the left.";
+}
+async function autoStage(src){
+  try{tray=TRAY_OVERRIDE||await detectTray(src);
+    if(tray&&!items.length)stage();
+    else if(!tray)$("msg").textContent="Couldn't find the white space beside the plan — add shapes from the library, or set TRAY_OVERRIDE in the script.";
+    render();
+  }catch(e){console.error(e)}
+}
+$("restage").onclick=()=>{if(!tray){alert("No white space was detected on the plan.");return}
+  if(items.length&&!confirm("Clear the plan and put one of every shape back in the white space?"))return;
+  push();stage();render()};
 
 // ---- Save as PNG (1920x1080) ----
 function bgToDataUrl(){
