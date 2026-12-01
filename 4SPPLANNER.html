@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>4SP PLANNING TOOL</title>
+<link rel="stylesheet" href="https://use.typekit.net/paf7uxj.css">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <style>
 :root{--bg:#f4f4f5;--panel:#fff;--ink:#1c1c1e;--mute:#6b6b70;--line:#d9d9de;--accent:#912338}
-@media (prefers-color-scheme:dark){:root{--bg:#18181a;--panel:#232326;--ink:#f2f2f3;--mute:#9a9aa0;--line:#3a3a3f}}
+@media (prefers-color-scheme:dark){:root{--bg:#2E3092;--panel:#232326;--ink:#f2f2f3;--mute:#9a9aa0;--line:#3a3a3f}}
 *{box-sizing:border-box}
-body{margin:0;font:14px system-ui,sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;height:100vh}
+body{margin:0;font:14px gill-sans-nova-condensed,sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;height:100vh}
 header{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line)}
 header h1{font-size:15px;margin:0 8px 0 0}
 button,label.btn,input,select{font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px 9px}
@@ -28,11 +29,11 @@ aside h2{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(
 .art *{vector-effect:non-scaling-stroke}
 .selbox{display:none;fill:none;stroke:var(--accent);stroke-width:2;stroke-dasharray:6 4;vector-effect:non-scaling-stroke;pointer-events:none}
 .item.sel .selbox{display:block}
-.item>text{font:600 12px system-ui;fill:#111;text-anchor:middle;dominant-baseline:central;pointer-events:none;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
+.item>text{font:600 12px gill-sans-nova-condensed,sans-serif;fill:#111;text-anchor:middle;dominant-baseline:central;pointer-events:none;paint-order:stroke;stroke:#fff;stroke-width:3px;stroke-linejoin:round}
 #sel{display:none;gap:6px;align-items:center;flex-wrap:wrap}
 #sel.on{display:flex}
 #capture{position:relative;line-height:0}
-#inv{position:absolute;left:12px;bottom:12px;padding:8px 12px;background:rgba(255,255,255,.92);border:1px solid #bbb;border-radius:8px;font:12px/1.6 system-ui,-apple-system,'Segoe UI',sans-serif;color:#111;pointer-events:none}
+#inv{position:absolute;left:12px;bottom:12px;padding:8px 12px;background:rgba(255,255,255,.92);border:1px solid #bbb;border-radius:8px;font:12px/1.6 gill-sans-nova-condensed,sans-serif;color:#111;pointer-events:none}
 #inv:empty{display:none}
 #inv h3{margin:0 0 4px;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:#555}
 #inv .over{color:#c0392b}
@@ -86,7 +87,7 @@ const U=31;
 const ft=x=>x*30.48/40*U;   // feet -> legend px (podium U px = 40 cm)
 const TL=ft(2);            // 24-inch carpet tile
 const r=(x,y,w,h,f="#fff",c="#777",e="")=>`<rect x="${x}" y="${y}" width="${w}" height="${h}" fill="${f}" stroke="${c}" stroke-width="1" ${e}/>`;
-const t=(x,y,s,z=13,f="#888",e="")=>`<text x="${x}" y="${y}" font-size="${z}" font-family="system-ui,sans-serif" text-anchor="middle" dominant-baseline="central" fill="${f}" ${e}>${s}</text>`;
+const t=(x,y,s,z=13,f="#888",e="")=>`<text x="${x}" y="${y}" font-size="${z}" font-family="gill-sans-nova-condensed,sans-serif" text-anchor="middle" dominant-baseline="central" fill="${f}" ${e}>${s}</text>`;
 const ln=(a,b,c,d,s="#555",w=2)=>`<line x1="${a}" y1="${b}" x2="${c}" y2="${d}" stroke="${s}" stroke-width="${w}"/>`;
 const ci=(x,y,q,f="none",c="#555")=>`<circle cx="${x}" cy="${y}" r="${q}" fill="${f}" stroke="${c}" stroke-width="1"/>`;
 const g=(tr,s)=>`<g transform="${tr}">${s}</g>`;
@@ -167,13 +168,13 @@ function render(){
     g.innerHTML=`<g class="art" transform="scale(${k})">${t.art}</g><rect class="selbox" x="${b[0]*k-3}" y="${b[1]*k-3}" width="${b[2]*k+6}" height="${b[3]*k+6}"/>`;
     if(it.label){const tx=document.createElementNS(NS,"text");tx.textContent=it.label;
       tx.setAttribute("transform",`rotate(${-it.rot})`);
-      Object.entries({"text-anchor":"middle","dominant-baseline":"central","font-family":"system-ui,sans-serif","font-size":12,"font-weight":600,fill:"#111",stroke:"#fff","stroke-width":3,"paint-order":"stroke","stroke-linejoin":"round"}).forEach(([a,v])=>tx.setAttribute(a,v));
+      Object.entries({"text-anchor":"middle","dominant-baseline":"central","font-family":"gill-sans-nova-condensed,sans-serif","font-size":12,"font-weight":600,fill:"#111",stroke:"#fff","stroke-width":3,"paint-order":"stroke","stroke-linejoin":"round"}).forEach(([a,v])=>tx.setAttribute(a,v));
       g.appendChild(tx)}
     layer.appendChild(g);
   }
   {const vb=svg.viewBox.baseVal,L=S()*2.5,trayR=tray&&tray.x>vb.width/2,trayL=tray&&tray.x<vb.width/2,x=trayR?Math.max(24,tray.x-24-L):vb.width-24-L,y=30;
    $("inv").style.left=trayL?"auto":"12px";$("inv").style.right=trayL?"12px":"auto";
-   $("sbar").innerHTML=`<g stroke="#d00" stroke-width="3" fill="none"><line x1="${x}" y1="${y}" x2="${x+L}" y2="${y}"/><line x1="${x}" y1="${y-6}" x2="${x}" y2="${y+6}"/><line x1="${x+L}" y1="${y-6}" x2="${x+L}" y2="${y+6}"/></g><text x="${x+L/2}" y="${y-12}" text-anchor="middle" font-family="system-ui,sans-serif" font-size="13" font-weight="700" fill="#d00" stroke="#fff" stroke-width="3" paint-order="stroke">1 m</text>`}
+   $("sbar").innerHTML=`<g stroke="#d00" stroke-width="3" fill="none"><line x1="${x}" y1="${y}" x2="${x+L}" y2="${y}"/><line x1="${x}" y1="${y-6}" x2="${x}" y2="${y+6}"/><line x1="${x+L}" y1="${y-6}" x2="${x+L}" y2="${y+6}"/></g><text x="${x+L/2}" y="${y-12}" text-anchor="middle" font-family="gill-sans-nova-condensed,sans-serif" font-size="13" font-weight="700" fill="#d00" stroke="#fff" stroke-width="3" paint-order="stroke">1 m</text>`}
   const cur=items.find(i=>i.id===selId);
   $("sel").classList.toggle("on",!!cur);
   if(cur&&document.activeElement!==$("lbl"))$("lbl").value=cur.label||"";
@@ -299,17 +300,18 @@ async function saveAsPng(){
     const data=await bgToDataUrl();                         // SVG-as-image can't load external files
     if(data)bg.setAttribute("href",data);
     stage.style.overflow="visible";
-    const shot=await html2canvas(wrap,{useCORS:true,allowTaint:false,scale:2,backgroundColor:"#111",imageTimeout:10000,logging:false});
+    const shot=await html2canvas(wrap,{useCORS:true,allowTaint:false,scale:2,backgroundColor:"#2E3092",imageTimeout:10000,logging:false});
 
+    try{await document.fonts.load('700 40px gill-sans-nova-condensed')}catch{}
     const d=new Date(),ds=[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
     const out=document.createElement("canvas");out.width=1920;out.height=1080;
     const c=out.getContext("2d");
-    c.fillStyle="#111";c.fillRect(0,0,1920,1080);
+    c.fillStyle="#2E3092";c.fillRect(0,0,1920,1080);
     c.textBaseline="middle";c.fillStyle="#fff";
-    c.font="700 40px system-ui,-apple-system,'Segoe UI',sans-serif";
+    c.font="700 40px gill-sans-nova-condensed,sans-serif";
     c.fillText("4thSpace_Layout",40,48);
     const tw=c.measureText("4thSpace_Layout").width;
-    c.fillStyle="#aaa";c.font="400 32px system-ui,-apple-system,'Segoe UI',sans-serif";
+    c.fillStyle="#aaa";c.font="400 32px gill-sans-nova-condensed,sans-serif";
     c.fillText("—  "+ds,40+tw+18,48);
     const bx=40,by=96,bw=1840,bh=944,k=Math.min(bw/shot.width,bh/shot.height);
     const w=shot.width*k,h=shot.height*k;
