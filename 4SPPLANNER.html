@@ -58,6 +58,7 @@ body.clean header,body.clean aside,body.clean #msg{display:none}
   <button id="restage" title="Clear the plan and put one of every shape back in the white space">Reset furniture</button>
   <span id="sel">
     <input id="lbl" placeholder="Label">
+    <textarea id="note" rows="2" placeholder="Type your note…" style="display:none;width:220px;font:inherit;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:5px 9px;resize:vertical"></textarea>
     <button data-r="-15">⟲ 15°</button><button data-r="15">⟳ 15°</button><button data-r="90">90°</button>
     <button id="dup">Duplicate</button><button id="del">Delete</button>
   </span>
@@ -101,10 +102,7 @@ const zig=(n,w,h)=>Array.from({length:n},(_,i)=>r(-n*w/2+i*w,i%2?0:-h,w,h,"#fff"
 const TYPES={
   mscr:T("ms","Mobile screen",82,24,ln(-41,0,41,0,"#333",3)+r(-28,-12,56,24,"#333","#111"),{m:3}),
   gscr:T("gs","Greeter screen",60,84,g("rotate(35)",ln(0,-45,0,45,"#333",3)+r(-12,-20,24,40,"#333","#111"))),
-  beacon:T("be","Beacon",30,30,r(-14,-14,28,28,"#fff","#555"),{m:1}),
-  pivot:T("pv","Pivot screen",164,28,ln(-81,0,-71,0,"#aaa",3)+r(-71,-12,98,25,"#999","#888")+t(-22,0,"PIVOT",15,"#fff")+ln(27,0,54,0,"#aaa",3)+ci(67,0,13,"#fff","#888"),{m:2}),
-  nightc:T("nc","NightCinema screen",194,34,ln(-95,11,95,11,"#aaa",4)+t(0,-6,"NIGHTCINEMA",16),{m:1}),
-  dayc:T("dy","DayCinema screen",186,34,ln(-91,-9,91,-9,"#aaa",3)+t(0,8,"DAYCINEMA",16),{m:1}),
+  beacon:T("be","Beacon",30,30,r(-14,-14,28,28,"#fff","#555"),{m:1,label:"PODCAST",ls:9}),
   poufl:T("pl","Large pouf",111,28,r(-55,-14,111,28,"#9a9a9a","#666",'rx="14"')+r(-48,-10,97,8,"#fff","none",'rx="4" fill-opacity=".35"'),{label:"L1",m:3}),
   poufs:T("ps","Small pouf",68,29,r(-34,-14,68,28,"#9a9a9a","#666",'rx="14"')+r(-28,-10,56,8,"#fff","none",'rx="4" fill-opacity=".35"'),{label:"S1",m:3}),
   stool:T("hs","High stool",30,30,r(-15,-15,30,30,"#666","#444",'rx="5"')+r(-15,-15,30,13,"#aaa","#444",'rx="5"'),{m:12}),
@@ -128,7 +126,7 @@ const TYPES={
   coat:T("cr","Coat rack",20,84,ln(0,-40,0,40,"#444",2)+r(-10,-42,6,6,"#fff","#666")+r(4,-42,6,6,"#fff","#666")+r(-10,36,6,6,"#fff","#666")+r(4,36,6,6,"#fff","#666"),{m:2}),
   cam1:T("c1","Camera 1",68,64,cam(0)),
   cam2:T("c2","Camera 2",68,64,cam(25)),
-  row:T("rw","Row of chairs (7)",237,33,Array.from({length:7},(_,i)=>r(-118+i*34,-16.5,31,33,"#666","#444")+r(-118+i*34,-16.5,31,8,"#999","#444")).join("")),
+  row:T("rw","Row of chairs (7)",7*33+6*9.5,33,Array.from({length:7},(_,i)=>r(-(7*33+6*9.5)/2+i*42.5,-16.5,33,33,"#666","#444")+r(-(7*33+6*9.5)/2+i*42.5,9.5,33,7,"#aaa","#444")).join("")),
   seating:T("cs","Cube seating",240,160,r(-72,-79,108,59)+r(-72,-79,108,31,"#999","#888")+t(-18,-64,"COUCH",15,"#fff")+g("rotate(-3)",r(-118,-3,45,83)+r(-118,-3,17,83,"#999","#888")+t(-110,38,"CHAIR",13,"#fff",'transform="rotate(-90 -110 38)"'))+g("rotate(2)",r(74,-29,46,84)+r(74,-29,17,84,"#999","#888")+t(82,13,"CHAIR",13,"#fff",'transform="rotate(-90 82 13)"'))+r(-47,17,61,60)+t(-17,47,"TABLE",12)),
   sink:T("sk","Rolling sink",52,45,r(-26,-22,52,45,"#444","#222",'rx="8"')+r(-20,-3,16,6,"#fff","none")+ci(10,0,5,"#aaa","none")),
   steel:T("st","Steel table",46,150,r(-23,-75,46,150,"#a09d9d","#888")),
@@ -137,8 +135,11 @@ const TYPES={
   grids:T("gr","Grids",189,54,zig(7,27,27)),
   feet:T("ft","Feet",188,46,zig(8,23.5,23)),
   metres:T("mt","Metres",203,37,zig(3,67.7,18.5)),
+  carpet3:T("k3","Carpet squares 3×3",3*TL,3*TL,carpet(3,3)),
   carpet6:T("k6","Carpet squares 6×6",6*TL,6*TL,carpet(6,6)),
-  carpet8:T("k8","Carpet squares 8×9",8*TL,9*TL,carpet(8,9))
+  carpet8:T("k8","Carpet squares 8×9",8*TL,9*TL,carpet(8,9)),
+  // Sticky note: not furniture. w/h are stored per note in baseplan pixels and the text is the note's label.
+  sticky:{k:"sn",name:"Sticky note",b:[-36,-36,72,72],art:`<rect x="-36" y="-36" width="72" height="72" fill="#fff3a6" stroke="#d8c85a" stroke-width="1"/>`,label:"",note:true,dw:72,dh:72}
 };
 
 const $=id=>document.getElementById(id), svg=$("plan"), layer=$("items");
@@ -147,12 +148,41 @@ const inTray=i=>!!tray&&i.x>=tray.x&&i.x<=tray.x+tray.w&&i.y>=tray.y&&i.y<=tray.
 const S=()=>+$("scale").value||16;
 const NS="http://www.w3.org/2000/svg";
 
+// Sticky-note drawing: word-wraps the text and picks the largest font that fits the note.
+const mctx=document.createElement("canvas").getContext("2d");
+const esc=v=>v.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+function wrapText(txt,fs,maxW){
+  mctx.font=`${fs}px gill-sans-nova-condensed,sans-serif`;const out=[];
+  for(const para of String(txt).split("\n")){
+    let line="";
+    for(let word of para.split(/\s+/).filter(Boolean)){
+      while(mctx.measureText(word).width>maxW&&word.length>1){
+        let n=word.length-1;while(n>1&&mctx.measureText(word.slice(0,n)).width>maxW)n--;
+        if(line){out.push(line);line=""}
+        out.push(word.slice(0,n));word=word.slice(n)}
+      const test=line?line+" "+word:word;
+      if(!line||mctx.measureText(test).width<=maxW)line=test;else{out.push(line);line=word}
+    }
+    out.push(line);
+  }
+  return out;
+}
+function noteSvg(it,w,h){
+  const txt=it.label||"",pad=6;let fs,lines=[];
+  for(fs=16;fs>=7;fs--){lines=wrapText(txt,fs,w-pad*2);if(lines.length*fs*1.15<=h-pad*2)break}
+  if(fs<7){fs=7;lines=wrapText(txt,fs,w-pad*2)}
+  const lh=fs*1.15,x=-w/2+pad;
+  const tx=txt?lines.map((l,i)=>`<text x="${x}" y="${(-h/2+pad+fs*.85+i*lh).toFixed(2)}" font-size="${fs}" font-family="gill-sans-nova-condensed,sans-serif" fill="#3a3320">${esc(l)}</text>`).join(""):"";
+  return `<g class="art"><rect x="${-w/2+2}" y="${-h/2+2}" width="${w}" height="${h}" fill="#000" fill-opacity=".14"/><rect x="${-w/2}" y="${-h/2}" width="${w}" height="${h}" fill="#fff3a6" stroke="#d8c85a" stroke-width="1"/>${tx}</g>`;
+}
+
 // Library buttons
 $("lib").innerHTML=Object.entries(TYPES).map(([k,t])=>`<button data-t="${k}"><svg class="art" viewBox="${t.b[0]-.1} ${t.b[1]-.1} ${t.b[2]+.2} ${t.b[3]+.2}">${t.art}</svg>${t.name}</button>`).join("");
 $("lib").onclick=e=>{const b=e.target.closest("button");if(!b)return;
   const vb=svg.viewBox.baseVal; push();
   const it={id:uid++,type:b.dataset.t,x:vb.width/2+items.length%5*20,y:vb.height/2+items.length%5*20,rot:0,label:TYPES[b.dataset.t].label};
-  items.push(it);selId=it.id;render()};
+  const nt=TYPES[it.type];if(nt.note){it.w=nt.dw;it.h=nt.dh}
+  items.push(it);selId=it.id;render();if(nt.note)$("note").focus()};
 
 function push(){hist.push(JSON.stringify(items));if(hist.length>100)hist.shift()}
 function snap(v){return $("snap").checked?Math.round(v/(S()/2))*(S()/2):v}
@@ -165,10 +195,12 @@ function render(){
     g.setAttribute("class","item"+(it.id===selId?" sel":""));
     g.dataset.id=it.id;
     g.setAttribute("transform",`translate(${it.x} ${it.y}) rotate(${it.rot})`);
-    g.innerHTML=`<g class="art" transform="scale(${k})">${t.art}</g><rect class="selbox" x="${b[0]*k-3}" y="${b[1]*k-3}" width="${b[2]*k+6}" height="${b[3]*k+6}"/>`;
-    if(it.label){const tx=document.createElementNS(NS,"text");tx.textContent=it.label;
+    if(t.note){const w=it.w||t.dw,h=it.h||t.dh;
+      g.innerHTML=noteSvg(it,w,h)+`<rect class="selbox" x="${-w/2-3}" y="${-h/2-3}" width="${w+6}" height="${h+6}"/>`+(it.id===selId?`<rect class="rz" x="${w/2-9}" y="${h/2-9}" width="18" height="18" fill="#912338" stroke="#fff" stroke-width="2" style="cursor:nwse-resize"/>`:"");
+    }else g.innerHTML=`<g class="art" transform="scale(${k})">${t.art}</g><rect class="selbox" x="${b[0]*k-3}" y="${b[1]*k-3}" width="${b[2]*k+6}" height="${b[3]*k+6}"/>`;
+    if(it.label&&!t.note){const tx=document.createElementNS(NS,"text");tx.textContent=it.label;
       tx.setAttribute("transform",`rotate(${-it.rot})`);
-      Object.entries({"text-anchor":"middle","dominant-baseline":"central","font-family":"gill-sans-nova-condensed,sans-serif","font-size":12,"font-weight":600,fill:"#111",stroke:"#fff","stroke-width":3,"paint-order":"stroke","stroke-linejoin":"round"}).forEach(([a,v])=>tx.setAttribute(a,v));
+      Object.entries({"text-anchor":"middle","dominant-baseline":"central","font-family":"gill-sans-nova-condensed,sans-serif","font-size":t.ls||12,"font-weight":600,fill:"#111",stroke:"#fff","stroke-width":3,"paint-order":"stroke","stroke-linejoin":"round"}).forEach(([a,v])=>tx.setAttribute(a,v));
       g.appendChild(tx)}
     layer.appendChild(g);
   }
@@ -178,8 +210,11 @@ function render(){
   const cur=items.find(i=>i.id===selId);
   $("sel").classList.toggle("on",!!cur);
   if(cur&&document.activeElement!==$("lbl"))$("lbl").value=cur.label||"";
+  const isN=!!cur&&!!TYPES[cur.type].note;
+  $("lbl").style.display=isN?"none":"";$("note").style.display=isN?"":"none";
+  if(isN&&document.activeElement!==$("note"))$("note").value=cur.label||"";
   const cnt={},meta={};
-  items.filter(i=>!inTray(i)).forEach(i=>{const q=TYPES[i.type].k;cnt[q]=(cnt[q]||0)+1});
+  items.filter(i=>!inTray(i)&&!TYPES[i.type].note).forEach(i=>{const q=TYPES[i.type].k;cnt[q]=(cnt[q]||0)+1});
   Object.values(TYPES).forEach(q=>{if(!meta[q.k])meta[q.k]=q});
   const row=(l,v,max)=>`<div class="${max&&v>max?"over":""}">${l}: <b>${v}</b>${max?" / "+max:""}</div>`;
   const rows=Object.keys(meta).filter(q=>cnt[q]).map(q=>row(meta[q].cn||meta[q].name,cnt[q],meta[q].m)).join("");
@@ -191,11 +226,17 @@ svg.addEventListener("pointerdown",e=>{
   const g=e.target.closest(".item");
   if(!g){selId=null;render();return}
   selId=+g.dataset.id;const it=items.find(i=>i.id===selId),p=pt(e);
+  if(e.target.classList.contains("rz")){drag={mode:"rz",moved:false};push();svg.setPointerCapture(e.pointerId);return}
   drag={dx:it.x-p.x,dy:it.y-p.y,moved:false};push();
   svg.setPointerCapture(e.pointerId);render();
 });
 svg.addEventListener("pointermove",e=>{
   if(!drag)return;const it=items.find(i=>i.id===selId),p=pt(e);
+  if(drag.mode==="rz"){
+    const a=it.rot*Math.PI/180,c=Math.cos(a),s=Math.sin(a),dx=p.x-it.x,dy=p.y-it.y;
+    const lx=dx*c+dy*s,ly=-dx*s+dy*c,sn=v=>$("snap").checked?Math.max(32,Math.round(v/(S()/2))*(S()/2)):Math.max(32,v);
+    const nw=sn(lx+it.w/2),nh=sn(ly+it.h/2),cx=(nw-it.w)/2,cy=(nh-it.h)/2;
+    it.x+=cx*c-cy*s;it.y+=cx*s+cy*c;it.w=nw;it.h=nh;drag.moved=true;render();return}
   it.x=snap(p.x+drag.dx);it.y=snap(p.y+drag.dy);drag.moved=true;render();
 });
 svg.addEventListener("pointerup",()=>{if(drag&&!drag.moved)hist.pop();drag=null});
@@ -204,6 +245,7 @@ const cur=()=>items.find(i=>i.id===selId);
 document.querySelectorAll("[data-r]").forEach(b=>b.onclick=()=>{const c=cur();if(!c)return;push();c.rot=(c.rot+ +b.dataset.r)%360;render()});
 $("lbl").oninput=e=>{const c=cur();if(c){c.label=e.target.value;render()}};
 $("lbl").onchange=()=>{};
+$("note").oninput=e=>{const c=cur();if(c){c.label=e.target.value;render()}};
 function dup(){const c=cur();if(!c)return;push();const n={...c,id:uid++,x:c.x+S()*2,y:c.y+S()*2};items.push(n);selId=n.id;render()}
 function del(){if(!cur())return;push();items=items.filter(i=>i.id!==selId);selId=null;render()}
 $("dup").onclick=dup;$("del").onclick=del;
@@ -259,12 +301,12 @@ function detectTray(src){return new Promise(res=>{const im=new Image();im.crossO
   im.onerror=()=>res(null);im.src=src})}
 function stage(){
   if(!tray)return;
-  const k=S()/U,gap=8,pad=14,list=Object.keys(TYPES).map(key=>({key,w:TYPES[key].b[2]*k,h:TYPES[key].b[3]*k})).sort((a,b)=>b.h-a.h);
+  const k=S()/U,gap=8,pad=14,list=Object.keys(TYPES).map(key=>{const t=TYPES[key];return {key,w:t.note?t.dw:Math.max(t.b[2]*k,t.label?t.label.length*(t.ls||12)*.55:0),h:t.note?t.dh:t.b[3]*k}}).sort((a,b)=>b.h-a.h);
   let x=tray.x+pad,y=tray.y+pad,rowH=0,over=0;items=[];
   for(const o of list){
     if(x+o.w>tray.x+tray.w-pad&&x>tray.x+pad){x=tray.x+pad;y+=rowH+gap;rowH=0}
     const b=TYPES[o.key].b;
-    items.push({id:uid++,type:o.key,x:x+o.w/2-(b[0]+b[2]/2)*k,y:y+o.h/2-(b[1]+b[3]/2)*k,rot:0,label:TYPES[o.key].label});
+    items.push({id:uid++,type:o.key,x:x+o.w/2-(b[0]+b[2]/2)*k,y:y+o.h/2-(b[1]+b[3]/2)*k,rot:0,label:TYPES[o.key].label,...(TYPES[o.key].note?{w:TYPES[o.key].dw,h:TYPES[o.key].dh}:{})});
     if(y+o.h>tray.y+tray.h)over++;
     x+=o.w+gap;rowH=Math.max(rowH,o.h);
   }
